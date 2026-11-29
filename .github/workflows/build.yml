@@ -15,9 +15,21 @@ jobs:
         working-directory: client-mod/fabric
       - name: javap
         run: |
-          JAR=$(find ~/.gradle client-mod/fabric/.gradle client-mod/fabric/build -name "*.jar" 2>/dev/null | xargs -I{} sh -c 'unzip -l "{}" 2>/dev/null | grep -q "com/mojang/blaze3d/platform/InputConstants.class" && echo "{}"' | head -1)
-          echo "JAR=$JAR"
-          for c in 'com.mojang.blaze3d.platform.InputConstants' 'com.mojang.blaze3d.platform.InputConstants$Type' 'com.mojang.blaze3d.platform.InputConstants$Key' 'com.mojang.blaze3d.platform.Window'; do
-            echo "=== $c"; javap -cp "$JAR" "$c" | grep -i -E "key|type|handle|static|window|enum|class" | head -60
-          done
-          unzip -l "$JAR" | grep -i "blaze3d/platform/.*\(Input\|Key\)" | head -20
+          J=~/.gradle/caches/fabric-loom/${{ matrix.mc }}/minecraft-client.jar
+          P() { javap -cp "$J" -p "$@" 2>&1; }
+          echo "##### InputConstants methods"; P 'com.mojang.blaze3d.platform.InputConstants' | grep "(" 
+          echo "##### InputConstants key values"; javap -cp "$J" -constants 'com.mojang.blaze3d.platform.InputConstants' | grep -E " KEY_(A|C|V|Z|0|1|ESCAPE|RSHIFT|LSHIFT|RCONTROL|LALT|TAB|BACKSPACE|RETURN|NUMPADENTER|DELETE) ="
+          echo "##### Key"; P 'com.mojang.blaze3d.platform.InputConstants$Key' | grep "("
+          echo "##### KeyboardHandler"; P 'net.minecraft.client.KeyboardHandler' | grep "("
+          echo "##### KeyEvent"; P 'net.minecraft.client.input.KeyEvent' | grep "("
+          echo "##### KeyMapping"; P 'net.minecraft.client.KeyMapping' | grep -E "static|isDown|getKey|key" | head -20
+          echo "##### Window input"; P 'com.mojang.blaze3d.platform.Window' | grep -i -E "key|input|handle" 
+          echo "##### mixin targets"
+          P 'net.minecraft.client.OptionInstance' | grep -E " get\("
+          P 'net.minecraft.client.Camera' | grep -E "calculateFov"
+          P 'net.minecraft.client.MouseHandler' | grep -E "onScroll"
+          javap -cp "$J" -p -c 'net.minecraft.client.MouseHandler' | awk '/onScroll\(/{f=1} f&&/isSpectator/{print "onScroll calls isSpectator: " $0} /^$/{f=0}'
+          P 'net.minecraft.client.Minecraft' | grep -E "startAttack|startUseItem"
+          P 'net.minecraft.client.renderer.ScreenEffectRenderer' | grep -E "Fire"
+          echo "##### other classes the client uses"
+          for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.GuiGraphics net.minecraft.client.multiplayer.PlayerInfo net.minecraft.client.input.MouseButtonEvent; do javap -cp "$J" "$c" >/dev/null 2>&1 && echo "ok $c" || echo "MISSING $c"; done
