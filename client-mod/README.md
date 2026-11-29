@@ -2,11 +2,11 @@
 
 The in-game half of SkyLaunch: press **Right Shift** in game to open a menu of built-in mods, change their settings, and drag the HUD around. It looks like the launcher: neutral panels, one accent colour, dark or light.
 
-It comes in two builds that share one codebase:
+It comes in three builds that share one codebase:
 
 | Folder | Minecraft | Loader | Java to run Gradle |
 | --- | --- | --- | --- |
-| `fabric/` | 26.2 | Fabric (Loom 1.18, Fabric API 0.161.0+26.2) | JDK 25 |
+| `fabric/` | 26.3 and 26.2 | Fabric (Loom 1.19, Loader 0.20.1, Fabric API 0.167.0+26.3 / 0.161.0+26.2) | JDK 25 |
 | `forge189/` | 1.8.9 | Forge 11.15.1.2318 (Essential's Loom) | JDK 17 or 21 |
 | `core/` | both | plain Java 8, no Minecraft code | any JDK 8+ |
 
@@ -22,8 +22,8 @@ It comes in two builds that share one codebase:
   - *Skill tracker*: progress bar, XP per hour, time to the next level, and XP this session, for your latest skill or all recent ones. It hides itself when you go idle.
 - **Combat & QoL**: armor status with durability, potion effects, zoom (hold C, scroll to adjust), toggle sprint & sneak (V, sneak key optional), reach display, combo counter, chat timestamps
 - **Visual**: fullbright, custom crosshair (cross, dot, circle, T) with a live preview, hit colour, block outline, no view bobbing (on by default), no hurt camera, no fire overlay
-- **Share world** (in the menu header, singleplayer on 26.2): opens your world to friends through e4mc and copies an invite with your exact mod list. See the main README.
-- **Appearance**: theme (Midnight, Dawn, Violet or Light, matching the launcher by default), an optional custom accent colour, the menu key, background blur behind menus (26.2), and the default look for every HUD element (value and label colours, background, rounded corners, padding, text shadow)
+- **Share world** (in the menu header, singleplayer on 26.3 and 26.2): opens your world to friends through e4mc and copies an invite with your exact mod list. See the main README.
+- **Appearance**: theme (Midnight, Dawn, Violet or Light, matching the launcher by default), an optional custom accent colour, the menu key, background blur behind menus (26.3 and 26.2), and the default look for every HUD element (value and label colours, background, rounded corners, padding, text shadow)
 
 Every HUD element also has its own size, background, shadow and colour overrides. **Edit HUD** lets you drag elements, scroll to resize, and right-click for settings. Elements snap to screen edges, the centre lines and each other.
 
@@ -50,7 +50,7 @@ You can also build one at a time: `npm run build:client -- fabric` or `npm run b
 
 **The easy way is GitHub.** Push the repo and `.github/workflows/build.yml` builds both mods and the Windows installer, with the mods bundled in. Download the result from the run's Artifacts.
 
-Once the jars are in `resources/client/`, the launcher copies the right one into every 26.2 Fabric or 1.8.9 Forge profile, and **SkyLaunch Client** appears under "Built in" on the Mods tab with an on/off switch. `npm run dist` packs them into the installer.
+Once the jars are in `resources/client/`, the launcher copies the right one into every 26.3 or 26.2 Fabric profile and every 1.8.9 Forge profile, and **SkyLaunch Client** appears under "Built in" on the Mods tab with an on/off switch. `npm run dist` packs them into the installer.
 
 ## First build: what to expect
 
@@ -68,4 +68,10 @@ Everything here is display or quality-of-life: HUD elements, zoom, fullbright, c
 ## Credits
 
 - `forge189/` is based on the public-domain Forge 1.8.9 template by Linnea Gräf (`AutoDiscoveryMixinPlugin` is hers).
-- `fabric/` follows FabricMC's `fabric-example-mod` (branch 26.2).
+- `fabric/` follows FabricMC's `fabric-example-mod` (branches 26.2 and 26.3). One folder builds every version: `versions/<mc>.properties` holds that version's Minecraft and Fabric API numbers, and `./gradlew build -Pmc=26.3` picks one (26.2 is the default).
+
+### Adding a Minecraft version
+
+1. Add `client-mod/fabric/versions/<mc>.properties` with `minecraft_version` and `fabric_api_version` from that version's branch of `fabric-example-mod`.
+2. Add the version to `FABRIC_VERSIONS` in `src/core/clientmod.js`, `clientFabric` in `src/renderer/app.js`, and the `mc:` matrix in `.github/workflows/build.yml`. `npm run check` fails if any of these disagree.
+3. Push. GitHub builds every version; fix any compile errors in the version layer (`fabric/src`).

@@ -12,8 +12,12 @@ on:
 
 jobs:
   client-fabric:
-    name: Client mod (26.2 Fabric)
+    name: Client mod (${{ matrix.mc }} Fabric)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['26.2', '26.3']   # one per file in client-mod/fabric/versions
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -21,12 +25,12 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew build --no-daemon
+      - run: chmod +x gradlew && ./gradlew build --no-daemon -Pmc=${{ matrix.mc }}
         working-directory: client-mod/fabric
       - uses: actions/upload-artifact@v4
         with:
-          name: client-fabric
-          path: client-mod/fabric/build/libs/skylaunch-client-fabric-*.jar
+          name: client-fabric-${{ matrix.mc }}
+          path: client-mod/fabric/build/libs/skylaunch-client-fabric-${{ matrix.mc }}-*.jar
 
   client-forge:
     name: Client mod (1.8.9 Forge)
@@ -67,7 +71,12 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force resources/client | Out-Null
-          Get-ChildItem artifacts/client-fabric/*.jar | Select-Object -First 1 | Copy-Item -Destination resources/client/skylaunch-client-fabric.jar
+          Get-ChildItem -Directory artifacts/client-fabric-* | ForEach-Object {
+            $mc = $_.Name.Substring('client-fabric-'.Length)
+            Get-ChildItem "$($_.FullName)/*.jar" | Where-Object { $_.Name -notmatch '-(sources|dev)\.jar$' } | Select-Object -First 1 |
+              Copy-Item -Destination "resources/client/skylaunch-client-fabric-$mc.jar"
+          }
+          Get-ChildItem resources/client
           Get-ChildItem artifacts/client-forge/*.jar | Select-Object -First 1 | Copy-Item -Destination resources/client/skylaunch-client-forge-1.8.9.jar
       - run: npm ci
       - run: npm run check

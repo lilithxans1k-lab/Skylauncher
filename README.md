@@ -18,7 +18,7 @@ A Minecraft launcher for Hypixel SkyBlock. Sign in with Microsoft, pick a preset
 - **Java is automatic**: Java 8 for 1.8.9, whatever Mojang specifies for modern versions (Eclipse Temurin, stored inside the launcher's folder).
 - **Auto-join Hypixel**, enable/disable mods with a switch, live game logs.
 - **Themes**: Midnight, Dawn (orange and yellow), Violet and Light, picked in Settings. The in-game menu follows the launcher's theme.
-- **SkyLaunch Client**, a built-in in-game mod for 26.2 Fabric and 1.8.9 Forge. Press Right Shift in game for FPS/CPS/ping/coords/keystrokes, a very customizable SkyBlock HUD (purse, bits, bank, health/mana bars, skill XP/h), zoom, toggle sprint & sneak, reach display, combo counter, compass, stopwatch, chat timestamps, fullbright, no view bobbing, no hurt camera, no fire overlay, crosshair, hit colour and block outline, coin tracker, speed/memory/session/day/server/saturation HUDs and vanilla HUD hiding (including the boss bar), plus a drag-and-snap HUD editor. See [client-mod/README.md](client-mod/README.md).
+- **SkyLaunch Client**, a built-in in-game mod for 26.3 and 26.2 Fabric and 1.8.9 Forge. Press Right Shift in game for FPS/CPS/ping/coords/keystrokes, a very customizable SkyBlock HUD (purse, bits, bank, health/mana bars, skill XP/h), zoom, toggle sprint & sneak, reach display, combo counter, compass, stopwatch, chat timestamps, fullbright, no view bobbing, no hurt camera, no fire overlay, crosshair, hit colour and block outline, coin tracker, speed/memory/session/day/server/saturation HUDs and vanilla HUD hiding (including the boss bar), plus a drag-and-snap HUD editor. See [client-mod/README.md](client-mod/README.md).
 
 ## Run it (Windows 11)
 
@@ -42,7 +42,7 @@ To include the in-game client, build it first with `npm run build:client` (needs
 
 ## Sharing a world with friends
 
-Open a singleplayer world on a modern (26.2) profile, press **Right Shift → Share world**, choose the game mode and click **Start LAN World**. A few seconds later you get an address (like `brave-otter.au.e4mc.link`) and an **invite**.
+Open a singleplayer world on a modern (26.3 or 26.2) profile, press **Right Shift → Share world**, choose the game mode and click **Start LAN World**. A few seconds later you get an address (like `brave-otter.au.e4mc.link`) and an **invite**.
 
 - **Friends on SkyLaunch:** they click **Join a friend** in the launcher and paste the invite. SkyLaunch shows which of your mods they need, installs those exact versions into a profile named after you, and joins your world. Mods that aren't on Modrinth are listed so they can ask you for the files.
 - **Friends on any other launcher:** they add the address as a server. They need the same Minecraft version and mods as you.
@@ -88,7 +88,7 @@ The repo has to be **public** for other people's launchers to see releases.
 | `src/core/launch.js` | Puts it together and starts the game via `minecraft-launcher-core` |
 | `src/renderer/` | The UI (plain HTML/CSS/JS, no framework) |
 | `src/core/clientmod.js` | Copies the built SkyLaunch Client jar into matching profiles |
-| `client-mod/` | The in-game client: shared `core/`, plus `fabric/` (26.2) and `forge189/` (1.8.9) |
+| `client-mod/` | The in-game client: shared `core/`, plus `fabric/` (26.3 and 26.2) and `forge189/` (1.8.9) |
 
 ### Adding a preset
 

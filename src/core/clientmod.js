@@ -7,14 +7,23 @@ const paths = require('./paths');
 
 const FILE = 'skylaunch-client.jar';
 
-/** Which client build fits which profile. */
+/** Which client build fits which profile. Fabric builds come from client-mod/fabric/versions/. */
+const FABRIC_VERSIONS = ['26.3', '26.2']; // newest first
 const BUILDS = [
-  { loader: 'fabric', mcVersion: '26.2', jar: 'skylaunch-client-fabric.jar' },
+  ...FABRIC_VERSIONS.map((mc) => ({ loader: 'fabric', mcVersion: mc, jar: `skylaunch-client-fabric-${mc}.jar` })),
   { loader: 'forge', mcVersion: '1.8.9', jar: 'skylaunch-client-forge-1.8.9.jar' },
 ];
 
-/** Minecraft version modern presets prefer, because the client mod is built for it. */
-const PREFERRED_MODERN = '26.2';
+/**
+ * The version a new modern profile should use: the newest of `choices` the client mod is
+ * built for, or simply the newest choice when none of them has a client build.
+ */
+function preferredVersion(choices) {
+  return FABRIC_VERSIONS.find((v) => choices.includes(v)) || choices[0] || null;
+}
+
+/** Human list of what the client runs on, e.g. "26.3 and 26.2 Fabric". */
+const fabricVersionsText = () => `${FABRIC_VERSIONS.join(' and ')} Fabric`;
 
 let resourcesDir = null;
 
@@ -59,4 +68,4 @@ function sync(inst) {
   fs.rmSync(`${dest}.disabled`, { force: true });
 }
 
-module.exports = { init, sync, status, buildFor, FILE, PREFERRED_MODERN, BUILDS };
+module.exports = { init, sync, status, buildFor, FILE, BUILDS, FABRIC_VERSIONS, preferredVersion, fabricVersionsText };

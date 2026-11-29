@@ -366,13 +366,15 @@ function shaderSection(inst) {
 }
 
 // The SkyLaunch in-game client: Right Shift menu, HUD editor and SkyBlock HUD.
+// Keep in step with FABRIC_VERSIONS in src/core/clientmod.js (npm run check compares them).
+const clientFabric = '26.3 and 26.2 Fabric';
 function clientRow(inst, status) {
   const sub = {
     on: 'Press Right Shift in game for mods and the HUD editor.',
     off: 'Turned off for this profile.',
     'wrong-version': inst.loader === 'neoforge'
-      ? 'Not available on NeoForge yet. It runs on 26.2 Fabric and 1.8.9 Forge profiles.'
-      : `Built for Minecraft 26.2 Fabric and 1.8.9 Forge. Switch this profile to 26.2 in Settings to use it.`,
+      ? `Not available on NeoForge yet. It runs on ${clientFabric} and 1.8.9 Forge profiles.`
+      : `Built for Minecraft ${clientFabric} and 1.8.9 Forge. Switch this profile to one of those in Settings to use it.`,
     'not-built': 'Not included in this copy of SkyLaunch. See client-mod/README.md to build it.',
   }[status];
   const usable = status === 'on' || status === 'off';

@@ -77,9 +77,9 @@ async function create({ name, presetId, mcVersion }) {
     if (!version) throw new Error(`No Minecraft version fits the ${preset.name} preset right now.`);
   }
   if (!version) {
-    // Prefer the version the SkyLaunch in-game client is built for, when the mods support it.
+    // Prefer the newest version the SkyLaunch in-game client is built for, when the mods support it.
     const choices = await modrinth.versionsForPicker(preset.required, preset.loader);
-    version = choices.includes(clientMod.PREFERRED_MODERN) ? clientMod.PREFERRED_MODERN : choices[0] || null;
+    version = clientMod.preferredVersion(choices);
     if (!version) throw new Error(`The ${preset.name} mods don't share a Minecraft version right now.`);
   }
 
