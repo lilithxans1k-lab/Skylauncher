@@ -134,7 +134,7 @@ function clientVersionsTest() {
   assert.deepStrictEqual(ci.split(',').map((v) => v.trim().replace(/'/g, '')).sort(), listed, 'CI matrix and FABRIC_VERSIONS differ');
   for (const v of listed) {
     const props = fs2.readFileSync(path.join(root, `client-mod/fabric/versions/${v}.properties`), 'utf8');
-    assert.ok(props.includes(`minecraft_version=${v}\n`), `${v}.properties has the wrong minecraft_version`);
+    assert.ok(new RegExp(`^minecraft_version=${v.replace(/\./g, '\\.')}\\r?$`, 'm').test(props), `${v}.properties has the wrong minecraft_version`);
   }
   assert.strictEqual(clientMod.preferredVersion(['26.3', '26.2', '26.1']), '26.3');
   assert.strictEqual(clientMod.preferredVersion(['26.2', '26.1']), '26.2');
