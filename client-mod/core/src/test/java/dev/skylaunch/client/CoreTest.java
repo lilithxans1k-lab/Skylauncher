@@ -32,6 +32,7 @@ public final class CoreTest {
         coins();
         timestamps();
         invites();
+        keyBinds();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -189,5 +190,75 @@ public final class CoreTest {
                 // optional cross-check with the launcher's decoder
             }
         }
+    }
+
+    /** A fake game with a given key numbering: name -> code. */
+    static Game fakeGame(final Map<String, Integer> codes, final boolean bareNative) {
+        return (Game) java.lang.reflect.Proxy.newProxyInstance(Game.class.getClassLoader(), new Class<?>[] {Game.class},
+            new java.lang.reflect.InvocationHandler() {
+                public Object invoke(Object proxy, java.lang.reflect.Method m, Object[] a) {
+                    String n = m.getName();
+                    if (n.equals("key")) { Integer c = codes.get("key.keyboard." + ((String) a[0]).toLowerCase().replace('_', '.')); return c == null ? -1 : c; }
+                    if (n.equals("keyFromId")) { Integer c = codes.get((String) a[0]); return c == null ? -1 : c; }
+                    if (n.equals("keyId")) { for (Map.Entry<String, Integer> e : codes.entrySet()) if (e.getValue().equals(a[0])) return e.getKey(); return null; }
+                    if (n.equals("bareKeyCodesAreNative")) return bareNative;
+                    throw new UnsupportedOperationException(n);
+                }
+            });
+    }
+
+    @SuppressWarnings("unchecked")
+    static void keyBinds() {
+        Map<String, Integer> glfw = new java.util.HashMap<String, Integer>();
+        glfw.put("key.keyboard.right.shift", 344); glfw.put("key.keyboard.c", 67); glfw.put("key.keyboard.v", 86);
+        Map<String, Integer> sdl = new java.util.HashMap<String, Integer>();
+        sdl.put("key.keyboard.right.shift", 229); sdl.put("key.keyboard.c", 6); sdl.put("key.keyboard.v", 25);
+        Game v262 = fakeGame(glfw, true), v263 = fakeGame(sdl, false);
+
+        dev.skylaunch.client.module.Setting.KeyBind k = new dev.skylaunch.client.module.Setting.KeyBind("menu", "Menu", "RIGHT_SHIFT");
+        k.resolveDefault(v263);
+        eq(229, k.code, "key default on 26.3");
+
+        // A binding saved as a bare number by an older client on 26.2, read on 26.3.
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v263);
+        k.load(86);
+        eq(25, k.code, "bare 26.2 code translated on 26.3");
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v262);
+        k.load(86);
+        eq(86, k.code, "bare code kept on 26.2");
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v263);
+        k.load(999);
+        eq(6, k.code, "unknown bare code falls back to default");
+        k.load(-1);
+        eq(-1, k.code, "unbound stays unbound");
+
+        // New format carries the key name across versions both ways.
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v262);
+        k.load(86);
+        Object saved = k.save();
+        eq("key.keyboard.v", ((Map<String, Object>) saved).get("id"), "save includes key name");
+        Object reread = Json.parse(Json.write(saved));
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v263);
+        k.load(reread);
+        eq(25, k.code, "26.2 binding read on 26.3");
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v262);
+        k.load(Json.parse(Json.write(saved)));
+        eq(86, k.code, "binding read back on the same version");
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v263);
+        k.code = 25; // bound to V on 26.3
+        Map<String, Object> s263 = (Map<String, Object>) k.save();
+        k = new dev.skylaunch.client.module.Setting.KeyBind("zoom", "Zoom", "C");
+        k.resolveDefault(v262);
+        k.load(Json.parse(Json.write(s263)));
+        eq(86, k.code, "26.3 binding read on 26.2");
+        eq("key.keyboard.right.shift", dev.skylaunch.client.module.GlfwKeys.id(344), "glfw right shift");
+        eq("key.keyboard.f5", dev.skylaunch.client.module.GlfwKeys.id(294), "glfw F5");
     }
 }

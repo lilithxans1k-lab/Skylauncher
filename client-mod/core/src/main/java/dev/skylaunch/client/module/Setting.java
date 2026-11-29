@@ -160,6 +160,7 @@ public abstract class Setting {
         private final String defName;
         private int def = Integer.MIN_VALUE;
         private boolean loaded = false;
+        private dev.skylaunch.client.Game game;
 
         public KeyBind(String id, String name, String defaultKeyName) {
             super(id, name);
@@ -169,16 +170,50 @@ public abstract class Setting {
 
         /** Resolves the default key once the game tells us its key codes. */
         public void resolveDefault(dev.skylaunch.client.Game game) {
+            this.game = game;
             if (def == Integer.MIN_VALUE) {
                 def = defName == null ? -1 : game.key(defName);
                 if (!loaded) code = def;
             }
         }
 
-        public Object save() { return code; }
+        /** Saved as {"code": n, "id": "key.keyboard.c"} when the version has key names, else as n. */
+        public Object save() {
+            String id = game == null || code == -1 ? null : game.keyId(code);
+            if (id == null) return code;
+            java.util.Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+            m.put("code", code);
+            m.put("id", id);
+            return m;
+        }
 
         public void load(Object raw) {
-            if (raw instanceof Number) { code = ((Number) raw).intValue(); loaded = true; }
+            Integer c = fromSaved(raw);
+            if (c != null) { code = c; loaded = true; }
+        }
+
+        /** The saved binding in this version's scheme, or null to keep the default. */
+        private Integer fromSaved(Object raw) {
+            if (raw instanceof Number) {
+                int n = ((Number) raw).intValue();
+                if (n == -1 || game == null || game.bareKeyCodesAreNative()) return n;
+                String id = GlfwKeys.id(n); // saved by a 26.2 profile before key names were saved
+                int c = id == null ? -1 : game.keyFromId(id);
+                return c == -1 ? null : c;
+            }
+            if (raw instanceof java.util.Map) {
+                java.util.Map<?, ?> m = (java.util.Map<?, ?>) raw;
+                Object n = m.get("code");
+                Object id = m.get("id");
+                if (game != null && id instanceof String) {
+                    // Same key name as when it was saved: the number still means that key.
+                    if (n instanceof Number && id.equals(game.keyId(((Number) n).intValue()))) return ((Number) n).intValue();
+                    int c = game.keyFromId((String) id);
+                    if (c != -1) return c;
+                }
+                return n instanceof Number && (game == null || game.bareKeyCodesAreNative()) ? Integer.valueOf(((Number) n).intValue()) : null;
+            }
+            return null;
         }
 
         public void reset() { code = def == Integer.MIN_VALUE ? -1 : def; }
