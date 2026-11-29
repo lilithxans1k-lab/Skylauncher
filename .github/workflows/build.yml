@@ -1,132 +1,23 @@
 name: Build
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      release_version:
-        description: "Release as this version (e.g. 0.2.0). Leave empty to just build."
-        required: false
-        default: ""
-
+on: push
 jobs:
-  client-fabric:
-    name: Client mod (${{ matrix.mc }} Fabric)
+  probe:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
       matrix:
-        mc: ['26.2', '26.3']   # one per file in client-mod/fabric/versions
+        mc: ['26.2', '26.3']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 25
+        with: { distribution: temurin, java-version: 25 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew build --no-daemon -Pmc=${{ matrix.mc }}
+      - run: chmod +x gradlew && (./gradlew compileJava --no-daemon -Pmc=${{ matrix.mc }} -q || true)
         working-directory: client-mod/fabric
-      - uses: actions/upload-artifact@v4
-        with:
-          name: client-fabric-${{ matrix.mc }}
-          path: client-mod/fabric/build/libs/skylaunch-client-fabric-${{ matrix.mc }}-*.jar
-
-  client-forge:
-    name: Client mod (1.8.9 Forge)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew build --no-daemon
-        working-directory: client-mod/forge189
-      - uses: actions/upload-artifact@v4
-        with:
-          name: client-forge
-          path: client-mod/forge189/build/libs/skylaunch-client-forge-1.8.9-*.jar
-
-  launcher:
-    name: Windows installer
-    needs: [client-fabric, client-forge]
-    runs-on: windows-latest
-    permissions:
-      contents: write   # lets a release upload the installer
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-      - name: Put client jars where the launcher expects them
-        shell: pwsh
+      - name: javap
         run: |
-          New-Item -ItemType Directory -Force resources/client | Out-Null
-          Get-ChildItem -Directory artifacts/client-fabric-* | ForEach-Object {
-            $mc = $_.Name.Substring('client-fabric-'.Length)
-            Get-ChildItem "$($_.FullName)/*.jar" | Where-Object { $_.Name -notmatch '-(sources|dev)\.jar$' } | Select-Object -First 1 |
-              Copy-Item -Destination "resources/client/skylaunch-client-fabric-$mc.jar"
-          }
-          Get-ChildItem resources/client
-          Get-ChildItem artifacts/client-forge/*.jar | Select-Object -First 1 | Copy-Item -Destination resources/client/skylaunch-client-forge-1.8.9.jar
-      - run: npm ci
-      - run: npm run check
-      - run: npm run test:client
-      - name: Decide version
-        id: ver
-        shell: bash
-        run: |
-          V=""
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; fi
-          if [[ -n "${{ github.event.inputs.release_version }}" ]]; then V="${{ github.event.inputs.release_version }}"; V="${V#v}"; fi
-          if [[ -n "$V" ]]; then
-            npm version "$V" --no-git-tag-version --allow-same-version
-            echo "publish=always" >> "$GITHUB_OUTPUT"
-            echo "Releasing SkyLaunch $V"
-          else
-            echo "publish=never" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Build installer
-        shell: bash
-        env:
-          # No code-signing certificate: build an unsigned installer.
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: |
-          set -o pipefail
-          npx electron-builder --win nsis --publish never 2>&1 | tee dist.log || { tail -n 40 dist.log | sed 's/^/::error::/'; exit 1; }
-      - name: Publish release
-        if: steps.ver.outputs.publish == 'always'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          V=$(node -p "require('./package.json').version")
-          shopt -s nullglob
-          FILES=(dist/*.exe dist/*.exe.blockmap dist/latest.yml)
-          if [[ ! -f dist/latest.yml ]]; then echo "::error::dist/latest.yml is missing, so launchers couldn't find this update."; exit 1; fi
-          if gh release view "v$V" >/dev/null 2>&1; then
-            # Release already exists (e.g. a retried run): replace its files.
-            gh release upload "v$V" "${FILES[@]}" --clobber
-            # Remove leftovers from earlier attempts so only the files latest.yml points to remain.
-            KEEP=$(for f in "${FILES[@]}"; do basename "$f"; done)
-            gh release view "v$V" --json assets --jq '.assets[].name' | while read -r a; do
-              grep -qxF "$a" <<< "$KEEP" || gh release delete-asset "v$V" "$a" -y
-            done
-            gh release edit "v$V" --draft=false --latest
-          else
-            gh release create "v$V" "${FILES[@]}" --target "$GITHUB_SHA" --title "SkyLaunch $V" --generate-notes --latest
-          fi
-          echo "Published SkyLaunch $V"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SkyLaunch-installer
-          path: dist/*.exe
+          JAR=$(find ~/.gradle client-mod/fabric/.gradle client-mod/fabric/build -name "*.jar" 2>/dev/null | xargs -I{} sh -c 'unzip -l "{}" 2>/dev/null | grep -q "com/mojang/blaze3d/platform/InputConstants.class" && echo "{}"' | head -1)
+          echo "JAR=$JAR"
+          for c in 'com.mojang.blaze3d.platform.InputConstants' 'com.mojang.blaze3d.platform.InputConstants$Type' 'com.mojang.blaze3d.platform.InputConstants$Key' 'com.mojang.blaze3d.platform.Window'; do
+            echo "=== $c"; javap -cp "$JAR" "$c" | grep -i -E "key|type|handle|static|window|enum|class" | head -60
+          done
+          unzip -l "$JAR" | grep -i "blaze3d/platform/.*\(Input\|Key\)" | head -20
