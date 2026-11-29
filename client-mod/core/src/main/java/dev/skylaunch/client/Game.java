@@ -63,6 +63,23 @@ public interface Game {
     /** Key code for a named key ("RIGHT_SHIFT", "C", "V", "W"...), in this version's scheme. */
     int key(String name);
 
+    /**
+     * Name for a key code that means the same key in every version ("key.keyboard.c"), saved
+     * next to the code so a binding survives a profile moving to a version that numbers keys
+     * differently. Null when this version has no such names.
+     */
+    default String keyId(int keyCode) { return null; }
+
+    /** Key code for a name from {@link #keyId}, or -1 if this version doesn't know it. */
+    default int keyFromId(String id) { return -1; }
+
+    /**
+     * True when bindings saved as a bare number (by client versions before key names were
+     * saved) are already in this version's scheme. Minecraft 26.3 numbers keys differently
+     * from 26.2, so there they're treated as 26.2 (GLFW) codes and translated.
+     */
+    default boolean bareKeyCodesAreNative() { return true; }
+
     boolean forwardDown();
 
     boolean backDown();

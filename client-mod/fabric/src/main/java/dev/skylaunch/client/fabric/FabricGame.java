@@ -164,22 +164,73 @@ final class FabricGame implements Game {
         return out;
     }
 
+    // Minecraft 26.3 moved from GLFW to SDL: keys are numbered differently (A was 65, now 4),
+    // the keyboard key type is KEYBOARD instead of KEYSYM, and isKeyDown no longer takes the
+    // window. This build compiles for both, so those two differences are looked up at runtime.
+    private static final boolean SDL_KEYS = InputConstants.KEY_A != 65;
+    private static final InputConstants.Type KEYBOARD = keyboardType();
+    private static final java.lang.reflect.Method IS_KEY_DOWN = isKeyDownMethod();
+
+    private static InputConstants.Type keyboardType() {
+        for (String n : new String[] {"KEYBOARD", "KEYSYM"}) {
+            try { return InputConstants.Type.valueOf(n); } catch (IllegalArgumentException ignored) { /* other version */ }
+        }
+        return InputConstants.Type.values()[0];
+    }
+
+    private static java.lang.reflect.Method isKeyDownMethod() {
+        for (java.lang.reflect.Method m : InputConstants.class.getMethods()) {
+            if (m.getName().equals("isKeyDown") && m.getReturnType() == boolean.class) return m;
+        }
+        return null;
+    }
+
     @Override
     public boolean keyDown(int keyCode) {
-        if (keyCode < 0) return false;
-        if (keyCode <= 7) return false; // mouse buttons aren't supported as SkyLaunch keys
-        return InputConstants.isKeyDown(mc.getWindow(), keyCode);
+        if (keyCode < 0 || IS_KEY_DOWN == null) return false;
+        if (!SDL_KEYS && keyCode <= 7) return false; // mouse buttons aren't supported as SkyLaunch keys
+        try {
+            Object r = IS_KEY_DOWN.getParameterCount() == 1
+                ? IS_KEY_DOWN.invoke(null, keyCode)
+                : IS_KEY_DOWN.invoke(null, mc.getWindow(), keyCode);
+            return Boolean.TRUE.equals(r);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
     }
 
     @Override
     public String keyName(int keyCode) {
         if (keyCode < 0) return "None";
-        return InputConstants.Type.KEYSYM.getOrCreate(keyCode).getDisplayName().getString();
+        return KEYBOARD.getOrCreate(keyCode).getDisplayName().getString();
     }
 
     @Override
     public int key(String name) {
-        return Keys.glfw(name);
+        return keyFromId(Keys.id(name));
+    }
+
+    @Override
+    public String keyId(int keyCode) {
+        if (keyCode < 0) return null;
+        String id = KEYBOARD.getOrCreate(keyCode).getName();
+        return id != null && id.startsWith("key.keyboard.") && !id.equals("key.keyboard.unknown") ? id : null;
+    }
+
+    @Override
+    public int keyFromId(String id) {
+        if (id == null) return -1;
+        try {
+            InputConstants.Key k = InputConstants.getKey(id);
+            return k.getType() == KEYBOARD ? k.getValue() : -1;
+        } catch (RuntimeException e) {
+            return -1;
+        }
+    }
+
+    @Override
+    public boolean bareKeyCodesAreNative() {
+        return !SDL_KEYS;
     }
 
     @Override
@@ -291,21 +342,21 @@ final class FabricGame implements Game {
         return FabricLoader.getInstance().getGameDir().toFile();
     }
 
-    /** GLFW key codes for the key names the shared code uses as defaults. */
+    /** Minecraft's own key names for the names the shared code uses as defaults. */
     static final class Keys {
-        static int glfw(String name) {
+        static String id(String name) {
             String n = name.toUpperCase(Locale.ROOT);
             if (n.length() == 1) {
                 char ch = n.charAt(0);
-                if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) return ch; // GLFW uses ASCII here
+                if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) return "key.keyboard." + n.toLowerCase(Locale.ROOT);
             }
             switch (n) {
-                case "RIGHT_SHIFT": return InputConstants.KEY_RSHIFT;
-                case "LEFT_SHIFT": return InputConstants.KEY_LSHIFT;
-                case "RIGHT_CONTROL": return InputConstants.KEY_RCONTROL;
-                case "LEFT_ALT": return InputConstants.KEY_LALT;
-                case "TAB": return InputConstants.KEY_TAB;
-                default: return -1;
+                case "RIGHT_SHIFT": return "key.keyboard.right.shift";
+                case "LEFT_SHIFT": return "key.keyboard.left.shift";
+                case "RIGHT_CONTROL": return "key.keyboard.right.control";
+                case "LEFT_ALT": return "key.keyboard.left.alt";
+                case "TAB": return "key.keyboard.tab";
+                default: return null;
             }
         }
     }

@@ -52,6 +52,7 @@ global.fetch = async (url) => {
   console.log('modrinth logic ok');
   await shaderTest();
   await neoforgeTest();
+  clientVersionsTest();
 })().catch((e) => { console.error(e); process.exit(1); });
 
 // Shader packs: install from a fake Modrinth, pick one, turn off, remove.
@@ -117,4 +118,28 @@ async function neoforgeTest() {
     `-DignoreList=client-extra,${id}.jar`, `-DlibraryDirectory=${lib}`, '-p', `${lib}/a.jar${sep}${lib}/b.jar`,
   ]);
   console.log('neoforge logic ok');
+}
+
+// The client mod's Fabric versions: launcher list, UI text, build files and CI matrix must agree.
+function clientVersionsTest() {
+  const fs2 = require('fs');
+  const root = path.join(__dirname, '..');
+  const clientMod = require('../src/core/clientmod');
+  const listed = [...clientMod.FABRIC_VERSIONS].sort();
+  const files = fs2.readdirSync(path.join(root, 'client-mod/fabric/versions')).map((f) => f.replace(/\.properties$/, '')).sort();
+  assert.deepStrictEqual(files, listed, 'client-mod/fabric/versions/ and FABRIC_VERSIONS differ');
+  const ui = fs2.readFileSync(path.join(root, 'src/renderer/app.js'), 'utf8').match(/const clientFabric = '([^']+)'/)[1];
+  assert.strictEqual(ui, clientMod.fabricVersionsText(), 'clientFabric in app.js is out of date');
+  const ci = fs2.readFileSync(path.join(root, '.github/workflows/build.yml'), 'utf8').match(/mc: \[([^\]]+)\]/)[1];
+  assert.deepStrictEqual(ci.split(',').map((v) => v.trim().replace(/'/g, '')).sort(), listed, 'CI matrix and FABRIC_VERSIONS differ');
+  for (const v of listed) {
+    const props = fs2.readFileSync(path.join(root, `client-mod/fabric/versions/${v}.properties`), 'utf8');
+    assert.ok(new RegExp(`^minecraft_version=${v.replace(/\./g, '\\.')}\\r?$`, 'm').test(props), `${v}.properties has the wrong minecraft_version`);
+  }
+  assert.strictEqual(clientMod.preferredVersion(['26.3', '26.2', '26.1']), '26.3');
+  assert.strictEqual(clientMod.preferredVersion(['26.2', '26.1']), '26.2');
+  assert.strictEqual(clientMod.preferredVersion(['26.4', '26.3']), '26.3');
+  assert.strictEqual(clientMod.preferredVersion(['26.1.2']), '26.1.2');
+  assert.strictEqual(clientMod.preferredVersion([]), null);
+  console.log('client versions ok');
 }
